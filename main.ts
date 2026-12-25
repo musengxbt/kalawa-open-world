@@ -3,10 +3,11 @@
 import { cpSync, mkdirSync, writeFileSync, existsSync } from "node:fs";
 import { buildDossier } from "./vendor/makefun-game.ts";
 
-const out = process.argv[2] || "out";
+const here = new URL(".", import.meta.url).pathname;
+const out = process.argv[2] || process.env.MAKEFUN_OUTPUT_DIR || "out";
 mkdirSync(out, { recursive: true });
-cpSync("game", out + "/game", { recursive: true });
-if (existsSync("screenshots")) cpSync("screenshots", out + "/screenshots", { recursive: true });
+cpSync(here + "game", out + "/game", { recursive: true });
+if (existsSync(here + "screenshots")) cpSync(here + "screenshots", out + "/screenshots", { recursive: true });
 writeFileSync(out + "/dossier.json", buildDossier(out, {
   text_max_bytes: 163840,
   screenshots: { max: 4, max_bytes: 262144 },
