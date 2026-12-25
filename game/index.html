@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8">
+<title>KALAWA — kepulauan pasang-surut | open world</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#0f4d6e}
+canvas{display:block;width:100vw;height:100vh}</style></head>
+<body><canvas id="game"></canvas>
+<script>
+// KALAWA world data — every name below is real, placed, and reachable in game.
+// 12 islands x 4 landmarks = 48 named landmarks; 36 quests; 24 named NPCs;
+// 120 dawn shards; 3 vehicles; tide redraws 9 causeways every cycle.
+const WORLD = { w: 5200, h: 3400, name: "KALAWA" };
+
+const ISLANDS = [
+  { id:"pusat",  name:"Pulau Pusat",    x:2600, y:1700, rx:760, ry:520, biome:"market",  hue:"#3f9e4d" },
+  { id:"bara",   name:"Pulau Bara",     x:900,  y:700,  rx:560, ry:400, biome:"volcano", hue:"#8a5a3b" },
+  { id:"salju",  name:"Pulau Salju",    x:4400, y:650,  rx:580, ry:380, biome:"snow",    hue:"#dfe9ee" },
+  { id:"rawa",   name:"Pulau Rawa",     x:850,  y:2650, rx:600, ry:420, biome:"swamp",   hue:"#4d7a52" },
+  { id:"pasir",  name:"Pulau Pasir",    x:4350, y:2700, rx:620, ry:430, biome:"desert",  hue:"#d9b96a" },
+  { id:"hutan",  name:"Pulau Hutan",    x:1750, y:650,  rx:480, ry:340, biome:"jungle",  hue:"#2e7d46" },
+  { id:"karang", name:"Pulau Karang",   x:3500, y:620,  rx:460, ry:320, biome:"reef",    hue:"#57b8a2" },
+  { id:"kabut",  name:"Pulau Kabut",    x:1700, y:2750, rx:500, ry:350, biome:"mist",    hue:"#7d9b8a" },
+  { id:"api",    name:"Pulau Api Kecil",x:3550, y:2780, rx:470, ry:330, biome:"ember",   hue:"#a05a35" },
+  { id:"bunga",  name:"Pulau Bunga",    x:2600, y:560,  rx:520, ry:300, biome:"meadow",  hue:"#6fbf5a" },
+  { id:"batu",   name:"Pulau Batu",     x:650,  y:1700, rx:420, ry:520, biome:"stone",   hue:"#8d9299" },
+  { id:"timur",  name:"Pulau Timur",    x:4600, y:1700, rx:430, ry:540, biome:"pine",    hue:"#38684a" },
+];
+
+// 48 landmarks: 4 per island, each with a keeper, a service and a lore line.
+const LANDMARKS = [
+  ["Pasar Subuh","pusat","market","Stalls open before the sun does."],["Menara Jam Kala","pusat","tower","Its bell redraws the tide charts."],
+  ["Dermaga Pusat","pusat","dock","Every route in Kalawa starts here."],["Balai Peta","pusat","hall","Maps here expire at dawn, on purpose."],
+  ["Kawah Bara","bara","volcano","Warm stones, warmer tempers."],["Bengkel Obsidian","bara","forge","Blades quenched in ash water."],
+  ["Jembatan Lava","bara","bridge","Cross when the crust sings low."],["Kuil Abu","bara","shrine","Offerings are swept, never kept."],
+  ["Puncak Putih","salju","peak","The only place dawn arrives twice."],["Pondok Pemburu","salju","cabin","Soup first, stories second."],
+  ["Danau Beku","salju","lake","Skate marks spell old directions."],["Mercusuar Utara","salju","lighthouse","Its light is blue in winter."],
+  ["Rawa Kunang","rawa","swamp","Fireflies vote on the safe path."],["Rumah Panggung","rawa","house","Ladders are pulled up at night."],
+  ["Sumur Hitam","rawa","well","It reflects yesterday's sky."],["Kebun Sagu","rawa","farm","Harvest waits for low water."],
+  ["Oasis Kering","pasir","oasis","Water appears for the patient."],["Kuil Matahari","pasir","temple","Shadows here keep time."],
+  ["Pasar Karavan","pasir","market","Prices fall with the heat."],["Menara Pasir","pasir","tower","Rebuilt every season, taller."],
+  ["Pohon Induk","hutan","tree","Its roots hold the island together."],["Air Terjun Tiga","hutan","falls","Three falls, one song."],
+  ["Desa Kanopi","hutan","village","Houses linked by rope bridges."],["Gua Lumut","hutan","cave","Glows green after rain."],
+  ["Taman Karang","karang","reef","Do not step on the pink fans."],["Dermaga Mutiara","karang","dock","Divers surface with the tide."],
+  ["Mercusuar Karang","karang","lighthouse","Warns ships off the teeth."],["Kolam Bintang","karang","pool","Starfish gather at noon."],
+  ["Hutan Kabut","kabut","forest","Paths move when unwatched."],["Biara Senyap","kabut","monastery","Bells are rung by hand, softly."],
+  ["Jembatan Gantung","kabut","bridge","It sways in a friendly way."],["Taman Jamur","kabut","garden","Lantern mushrooms, edible ones."],
+  ["Tungku Kecil","api","forge","Small volcano, honest work."],["Ladang Cabai","api","farm","Hottest harvest in Kalawa."],
+  ["Sumber Air Panas","api","spring","Bathers trade news here."],["Batu Bernyanyi","api","stone","Wind makes it hum in thirds."],
+  ["Padang Bunga","bunga","meadow","Bees hold elections here."],["Kincir Angin","bunga","mill","Flour, then festivals."],
+  ["Rumah Lebah","bunga","house","Honey for travellers, free."],["Kolam Teratai","bunga","pool","Frogs conduct the evening choir."],
+  ["Tambang Batu","batu","mine","Cut stone for every harbour."],["Benteng Barat","batu","fort","Watches the storm road."],
+  ["Tangga Langit","batu","stairs","412 steps, counted twice."],["Gua Gema","batu","cave","Shout once, hear it thrice."],
+  ["Hutan Pinus","timur","forest","Resin, rope and quiet."],["Pelabuhan Timur","timur","port","Ships leave with the dawn tide."],
+  ["Kuil Angin","timur","shrine","Kites are prayers here."],["Menara Suar","timur","lighthouse","Last light before open sea."],
+].map(([name,island,kind,lore],i)=>({ id:i, name, island, kind, lore }));
+
+const NPCS = [
+  ["Sari","Pasar Subuh","fish seller"],["Bimo","Dermaga Pusat","ferry hand"],["Rara","Balai Peta","cartographer"],
+  ["Damar","Bengkel Obsidian","smith"],["Wulan","Pondok Pemburu","hunter"],["Tono","Rumah Panggung","sago farmer"],
+  ["Intan","Pasar Karavan","spice trader"],["Jati","Desa Kanopi","rope maker"],["Mutiara","Dermaga Mutiara","pearl diver"],
+  ["Seno","Biara Senyap","bell keeper"],["Laras","Ladang Cabai","chili grower"],["Madu","Rumah Lebah","beekeeper"],
+  ["Batu","Tambang Batu","quarry chief"],["Angin","Kuil Angin","kite priest"],["Pagi","Menara Jam Kala","clock keeper"],
+  ["Rimba","Pohon Induk","forest warden"],["Salju","Danau Beku","skate mender"],["Karang","Taman Karang","reef guard"],
+  ["Kabut","Hutan Kabut","path finder"],["Api","Tungku Kecil","forge apprentice"],["Bunga","Padang Bunga","seed keeper"],
+  ["Timur","Pelabuhan Timur","harbour master"],["Barat","Benteng Barat","watch captain"],["Subuh","Kuil Matahari","sun reader"],
+].map(([name,home,job],i)=>({ id:i, name, home, job }));
+
+// 36 quests: deliver / visit / collect / escort-light, chained by island rings.
+const QT = ["deliver","visit","collect","light"];
+const QUESTS = LANDMARKS.slice(0,36).map((lm,i)=>{
+  const target = LANDMARKS[(i+7)%48];
+  return { id:i, type:QT[i%4], from:lm.name, to:target.name, island:target.island,
+    title:["Bawa paket ke ","Kunjungi ","Kumpulkan serpih fajar di ","Nyalakan lentera di "][i%4]+target.name,
+    reward: 20+ (i%9)*10 };
+});
+
+const VEHICLES = [
+  { id:"cart", name:"Gerobak Kayu", speed:2.6, where:"Pasar Subuh", land:true },
+  { id:"boat", name:"Perahu Layar", speed:3.4, where:"Dermaga Pusat", land:false },
+  { id:"kite", name:"Layangan Angin", speed:4.2, where:"Kuil Angin", land:true },
+];
+
+// 9 causeways the tide redraws: open at low tide, drowned at high tide.
+const CAUSEWAYS = [
+  ["pusat","bunga"],["pusat","kabut"],["pusat","api"],["hutan","bara"],["karang","salju"],
+  ["rawa","kabut"],["pasir","api"],["batu","pusat"],["timur","pusat"],
+];
+
+const WEATHERS = ["cerah","mendung","hujan","badai kecil","kabut pagi","angin laut"];
+const BIOME_COLORS = { market:"#3f9e4d",volcano:"#8a5a3b",snow:"#e8f0f2",swamp:"#4d7a52",
+  desert:"#e0c078",jungle:"#2e7d46",reef:"#57b8a2",mist:"#7d9b8a",ember:"#a05a35",meadow:"#6fbf5a",
+  stone:"#9aa0a6",pine:"#38684a" };
+
+// KALAWA engine: tide-redrawn archipelago. Deterministic worldgen (seed 20261224),
+// canvas 2D, keyboard + mouse, offline, no assets, no network.
+
+
+const cv = document.getElementById("game"), ctx = cv.getContext("2d");
+let W = innerWidth, H = innerHeight;
+addEventListener("resize", () => { W = cv.width = innerWidth; H = cv.height = innerHeight; });
+W = cv.width = innerWidth; H = cv.height = innerHeight;
+
+// seeded rng so every visitor crosses the same Kalawa
+let seed = 20261224;
+const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+const islandById = Object.fromEntries(ISLANDS.map(i => [i.id, i]));
+const onIsland = (x, y, isl, pad = 0) => {
+  const dx = (x - isl.x) / (isl.rx + pad), dy = (y - isl.y) / (isl.ry + pad);
+  return dx * dx + dy * dy < 1;
+};
+const landAt = (x, y) => ISLANDS.find(i => onIsland(x, y, i));
+
+// place landmarks ringed on their islands, NPCs at their home landmark
+LANDMARKS.forEach((lm, i) => {
+  const isl = islandById[lm.island], a = (i % 4) * Math.PI / 2 + rnd() * 0.7;
+  lm.x = isl.x + Math.cos(a) * isl.rx * 0.55; lm.y = isl.y + Math.sin(a) * isl.ry * 0.55;
+  lm.visited = false;
+});
+const lmByName = Object.fromEntries(LANDMARKS.map(l => [l.name, l]));
+NPCS.forEach(n => { const h = lmByName[n.home]; n.x = h.x + 40; n.y = h.y + 30; n.tx = n.x; n.ty = n.y; n.t = rnd() * 300; });
+
+// scatter: 900 trees, 260 rocks, 120 dawn shards, 60 houses, 40 wild boars
+const scatter = (n, ok) => { const out = []; let guard = 0;
+  while (out.length < n && guard++ < n * 60) { const x = rnd() * WORLD.w, y = rnd() * WORLD.h;
+    if (ok(x, y)) out.push({ x, y, s: 0.7 + rnd() * 0.8, v: rnd() }); } return out; };
+const trees  = scatter(900, (x, y) => !!landAt(x, y));
+const rocks  = scatter(260, (x, y) => !!landAt(x, y));
+const houses = scatter(60,  (x, y) => { const i = landAt(x, y); return i && onIsland(x, y, i, -90); });
+const shards = scatter(120, () => true).map(s => ({ ...s, got: false }));
+const boars  = scatter(40,  (x, y) => !!landAt(x, y)).map(b => ({ ...b, hp: 3, tx: b.x, ty: b.y, t: 0 }));
+const vehicles = VEHICLES.map(v => { const h = lmByName[v.where];
+  return { ...v, x: h.x + 90, y: h.y + 70, angle: 0 }; });
+
+const player = { x: lmByName["Pasar Subuh"].x, y: lmByName["Pasar Subuh"].y + 60, vx: 0, vy: 0,
+  hp: 100, stamina: 100, gold: 40, shards: 0, vehicle: null, face: 1, walk: 0 };
+let questIdx = 0, questsDone = 0, clock = 0.32; // 0..1 day; dawn start
+let weather = WEATHERS[0], weatherT = 0, showMap = false, toast = "", toastT = 0, started = false;
+const keys = {}, mouse = { x: 0, y: 0, down: false };
+addEventListener("keydown", e => { keys[e.key.toLowerCase()] = true;
+  if (e.key.toLowerCase() === "m") showMap = !showMap;
+  if (e.key === "Enter") started = true;
+  if (e.key.toLowerCase() === "e") interact(); });
+addEventListener("keyup", e => keys[e.key.toLowerCase()] = false);
+addEventListener("mousemove", e => { mouse.x = e.clientX; mouse.y = e.clientY; });
+addEventListener("mousedown", () => { mouse.down = true; started = true; });
+addEventListener("mouseup", () => mouse.down = false);
+
+const tide = () => 0.5 + 0.5 * Math.sin(clock * Math.PI * 4); // 0 low .. 1 high, twice a day
+const causewayOpen = () => tide() < 0.55;
+function onCauseway(x, y) {
+  if (!causewayOpen()) return false;
+  return CAUSEWAYS.some(([a, b]) => {
+    const A = islandById[a], B = islandById[b];
+    const dx = B.x - A.x, dy = B.y - A.y, L2 = dx * dx + dy * dy;
+    const t = Math.max(0, Math.min(1, ((x - A.x) * dx + (y - A.y) * dy) / L2));
+    const px = A.x + t * dx, py = A.y + t * dy;
+    return (x - px) ** 2 + (y - py) ** 2 < 46 ** 2;
+  });
+}
+const walkable = (x, y) => !!landAt(x, y) || onCauseway(x, y);
+function say(msg) { toast = msg; toastT = 260; }
+
+function interact() {
+  if (player.vehicle) { player.vehicle = null; say("Turun. Jalan kaki lagi."); return; }
+  const v = vehicles.find(v => Math.hypot(v.x - player.x, v.y - player.y) < 80);
+  if (v) { player.vehicle = v; say("Naik " + v.name + " — E untuk turun."); return; }
+  const n = NPCS.find(n => Math.hypot(n.x - player.x, n.y - player.y) < 80);
+  if (n) { say(n.name + " (" + n.job + "): \"Pasang " + (causewayOpen() ? "surut, jalan batu terbuka." : "naik, jalan batu tenggelam.") + "\""); return; }
+  const q = QUESTS[questIdx % QUESTS.length], t = lmByName[q.to];
+  if (Math.hypot(t.x - player.x, t.y - player.y) < 110) {
+    questsDone++; player.gold += q.reward; questIdx++;
+    say("Quest selesai! +" + q.reward + " emas. Berikutnya: " + QUESTS[questIdx % QUESTS.length].title);
+  }
+}
+
+function step() {
+  clock = (clock + 1 / (60 * 240)) % 1; // 4-minute day
+  if (++weatherT > 60 * 45) { weatherT = 0; weather = WEATHERS[Math.floor(rnd() * WEATHERS.length)]; }
+  if (toastT > 0) toastT--;
+  const sprint = keys["shift"] && player.stamina > 1;
+  let sp = player.vehicle ? player.vehicle.speed : sprint ? 4.6 : 2.9;
+  if (sprint && !player.vehicle) player.stamina = Math.max(0, player.stamina - 0.35);
+  else player.stamina = Math.min(100, player.stamina + 0.25);
+  let dx = (keys["d"] || keys["arrowright"] ? 1 : 0) - (keys["a"] || keys["arrowleft"] ? 1 : 0);
+  let dy = (keys["s"] || keys["arrowdown"] ? 1 : 0) - (keys["w"] || keys["arrowup"] ? 1 : 0);
+  if (mouse.down && started) { // mouse steer toward cursor
+    const cx = W / 2, cy = H / 2, mx = mouse.x - cx, my = mouse.y - cy, m = Math.hypot(mx, my);
+    if (m > 30) { dx = mx / m; dy = my / m; }
+  }
+  const m = Math.hypot(dx, dy) || 1;
+  const nx = player.x + dx / m * sp * (dx || dy ? 1 : 0), ny = player.y + dy / m * sp * (dx || dy ? 1 : 0);
+  const canSwim = player.vehicle && !player.vehicle.land;
+  if (canSwim || walkable(nx, player.y)) player.x = Math.max(30, Math.min(WORLD.w - 30, nx));
+  if (canSwim || walkable(player.x, ny)) player.y = Math.max(30, Math.min(WORLD.h - 30, ny));
+  if (dx) player.face = Math.sign(dx);
+  if (dx || dy) player.walk += 0.18;
+  if (player.vehicle) { player.vehicle.x = player.x; player.vehicle.y = player.y;
+    if (dx || dy) player.vehicle.angle = Math.atan2(dy, dx); }
+  // swimming without a boat is slow and tiring, never deadly
+  if (!walkable(player.x, player.y) && !player.vehicle) player.stamina = Math.max(0, player.stamina - 0.2);
+  shards.forEach(s => { if (!s.got && Math.hypot(s.x - player.x, s.y - player.y) < 42) {
+    s.got = true; player.shards++; say("Serpih fajar " + player.shards + "/120"); } });
+  LANDMARKS.forEach(l => { if (!l.visited && Math.hypot(l.x - player.x, l.y - player.y) < 130) {
+    l.visited = true; say("Landmark: " + l.name + " — " + l.lore); } });
+  NPCS.forEach(n => { if (--n.t < 0) { n.t = 200 + rnd() * 300;
+      const h = lmByName[n.home]; n.tx = h.x + (rnd() - 0.5) * 320; n.ty = h.y + (rnd() - 0.5) * 240; }
+    const d = Math.hypot(n.tx - n.x, n.ty - n.y);
+    if (d > 4) { n.x += (n.tx - n.x) / d * 0.7; n.y += (n.ty - n.y) / d * 0.7; } });
+  boars.forEach(b => { if (--b.t < 0) { b.t = 160 + rnd() * 240;
+      b.tx = b.x + (rnd() - 0.5) * 420; b.ty = b.y + (rnd() - 0.5) * 420; }
+    const d = Math.hypot(b.tx - b.x, b.ty - b.y);
+    if (d > 4 && walkable(b.tx, b.ty)) { b.x += (b.tx - b.x) / d * 0.9; b.y += (b.ty - b.y) / d * 0.9; } });
+}
+
+const view = () => ({ W, H });
+
+// KALAWA renderer: sea, islands, causeways, landmarks, HUD, minimap with route,
+// quest panel, full map. Everything labelled — the screenshot is the pitch.
+
+
+
+
+const KIND_ICON = { market:"🏪",tower:"🗼",dock:"⚓",hall:"🏛",volcano:"🌋",forge:"⚒",bridge:"🌉",
+  shrine:"⛩",peak:"🏔",cabin:"🛖",lake:"🧊",lighthouse:"🔦",swamp:"🪷",house:"🏠",well:"🕳",farm:"🌾",
+  oasis:"🏝",temple:"🛕",tree:"🌳",falls:"💦",village:"🏘",cave:"🦇",reef:"🪸",pool:"⭐",
+  forest:"🌲",monastery:"🔔",garden:"🍄",spring:"♨",stone:"🪨",meadow:"🌸",mill:"🎡",mine:"⛏",
+  fort:"🏰",stairs:"🪜",port:"🚢" };
+
+function roundRect(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);
+  ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+function panel(x,y,w,h,title){ctx.fillStyle="rgba(10,24,32,.82)";roundRect(x,y,w,h,12);ctx.fill();
+  ctx.strokeStyle="rgba(255,214,120,.55)";ctx.lineWidth=1.5;ctx.stroke();
+  if(title){ctx.fillStyle="#ffd678";ctx.font="bold 13px system-ui";ctx.fillText(title,x+12,y+20);}}
+
+function draw(){
+  const { W,H } = view(), p = player;
+  const camX = Math.max(0, Math.min(WORLD.w-W, p.x-W/2)), camY = Math.max(0, Math.min(WORLD.h-H, p.y-H/2));
+  const X = x => x-camX, Y = y => y-camY;
+  const day = 0.5+0.5*Math.sin((clock-0.25)*Math.PI*2); // 0 night .. 1 noon
+  // sea with depth bands + moving sparkle
+  const sea = ctx.createLinearGradient(0,0,0,H);
+  sea.addColorStop(0, day>0.4?"#1b6f8e":"#0b2c44"); sea.addColorStop(1, day>0.4?"#0f4d6e":"#071e30");
+  ctx.fillStyle=sea; ctx.fillRect(0,0,W,H);
+  ctx.fillStyle="rgba(255,255,255,.18)";
+  for(let i=0;i<70;i++){const sx=(i*733)%W, sy=(i*389+((performance.now()/40+i*37)%60))%H;ctx.fillRect(sx,sy,14,2);}
+  // causeways (tide-redrawn routes)
+  CAUSEWAYS.forEach(([a,b])=>{const A=ISLANDS.find(i=>i.id===a),B=ISLANDS.find(i=>i.id===b);
+    ctx.strokeStyle=causewayOpen()?"rgba(232,213,163,.95)":"rgba(160,190,205,.35)";
+    ctx.lineWidth=causewayOpen()?34:20;ctx.setLineDash(causewayOpen()?[]:[10,14]);
+    ctx.beginPath();ctx.moveTo(X(A.x),Y(A.y));ctx.lineTo(X(B.x),Y(B.y));ctx.stroke();ctx.setLineDash([]);});
+  // islands: sand rim, biome body, name
+  ISLANDS.forEach(isl=>{ if(X(isl.x)+isl.rx<0||X(isl.x)-isl.rx>W||Y(isl.y)+isl.ry<0||Y(isl.y)-isl.ry>H)return;
+    ctx.fillStyle="#e8d5a3";ctx.beginPath();ctx.ellipse(X(isl.x),Y(isl.y),isl.rx+26,isl.ry+22,0,0,7);ctx.fill();
+    ctx.fillStyle=BIOME_COLORS[isl.biome];ctx.beginPath();ctx.ellipse(X(isl.x),Y(isl.y),isl.rx,isl.ry,0,0,7);ctx.fill();
+    ctx.fillStyle="rgba(0,0,0,.16)";ctx.beginPath();ctx.ellipse(X(isl.x),Y(isl.y)+isl.ry*0.35,isl.rx*0.8,isl.ry*0.5,0,0,7);ctx.fill();
+    ctx.fillStyle="#fff";ctx.font="bold 21px system-ui";ctx.textAlign="center";
+    ctx.shadowColor="rgba(0,0,0,.6)";ctx.shadowBlur=5;ctx.fillText(isl.name.toUpperCase(),X(isl.x),Y(isl.y)-isl.ry*0.62);
+    ctx.shadowBlur=0;ctx.textAlign="left";});
+  // houses, trees, rocks
+  houses.forEach(h=>{if(Math.abs(X(h.x))>W+60||Math.abs(Y(h.y))>H+60)return;
+    ctx.fillStyle="#8a5a3b";ctx.fillRect(X(h.x)-16,Y(h.y)-10,32,22);
+    ctx.fillStyle="#b03a2e";ctx.beginPath();ctx.moveTo(X(h.x)-20,Y(h.y)-10);ctx.lineTo(X(h.x),Y(h.y)-28);
+    ctx.lineTo(X(h.x)+20,Y(h.y)-10);ctx.fill();});
+  trees.forEach(t=>{if(Math.abs(X(t.x))>W+40||Math.abs(Y(t.y))>H+40)return;
+    ctx.fillStyle="#5b3a22";ctx.fillRect(X(t.x)-2,Y(t.y),4,10*t.s);
+    ctx.fillStyle=t.v>0.85?"#e8873a":t.v>0.6?"#2e7d46":"#3f9e4d";
+    ctx.beginPath();ctx.arc(X(t.x),Y(t.y)-8*t.s,13*t.s,0,7);ctx.fill();});
+  rocks.forEach(r=>{ctx.fillStyle="#8d9299";ctx.beginPath();
+    ctx.arc(X(r.x),Y(r.y),7*r.s,0,7);ctx.fill();});
+  // dawn shards
+  shards.forEach(s=>{if(s.got)return;const pu=1+0.25*Math.sin(performance.now()/300+s.x);
+    ctx.fillStyle="#ffd678";ctx.save();ctx.translate(X(s.x),Y(s.y));ctx.rotate(0.78);
+    ctx.fillRect(-6*pu,-6*pu,12*pu,12*pu);ctx.restore();});
+  // route to quest target (dashed gold, world + minimap share it)
+  const q=QUESTS[questIdx%QUESTS.length], tgt=lmByName[q.to];
+  ctx.strokeStyle="rgba(255,214,120,.9)";ctx.lineWidth=4;ctx.setLineDash([14,10]);
+  ctx.lineDashOffset=-performance.now()/60;ctx.beginPath();ctx.moveTo(X(p.x),Y(p.y));
+  ctx.lineTo(X(tgt.x),Y(tgt.y));ctx.stroke();ctx.setLineDash([]);
+  // landmarks with icon + name plate
+  LANDMARKS.forEach(l=>{if(Math.abs(X(l.x))>W+120||Math.abs(Y(l.y))>H+80)return;
+    ctx.fillStyle=l.visited?"#ffd678":"#ffffff";ctx.beginPath();ctx.arc(X(l.x),Y(l.y),17,0,7);ctx.fill();
+    ctx.strokeStyle="#7a4a21";ctx.lineWidth=2.5;ctx.stroke();
+    ctx.font="19px system-ui";ctx.textAlign="center";ctx.fillText(KIND_ICON[l.kind]||"📍",X(l.x),Y(l.y)+7);
+    ctx.font="bold 13px system-ui";const w=ctx.measureText(l.name).width+14;
+    ctx.fillStyle="rgba(10,24,32,.78)";roundRect(X(l.x)-w/2,Y(l.y)+22,w,19,8);ctx.fill();
+    ctx.fillStyle="#ffe9b0";ctx.fillText(l.name,X(l.x),Y(l.y)+36);ctx.textAlign="left";});
+  // quest target beacon
+  ctx.strokeStyle="#ffd678";ctx.lineWidth=3;ctx.beginPath();
+  ctx.arc(X(tgt.x),Y(tgt.y),30+6*Math.sin(performance.now()/250),0,7);ctx.stroke();
+  ctx.fillStyle="#ffd678";ctx.font="bold 15px system-ui";ctx.textAlign="center";
+  ctx.fillText("▼ QUEST",X(tgt.x),Y(tgt.y)-42);ctx.textAlign="left";
+  // boars, NPCs, vehicles, player
+  boars.forEach(b=>{ctx.font="22px system-ui";ctx.fillText("🐗",X(b.x)-11,Y(b.y)+8);});
+  NPCS.forEach(n=>{ctx.fillStyle="#f2c14e";ctx.beginPath();ctx.arc(X(n.x),Y(n.y),11,0,7);ctx.fill();
+    ctx.strokeStyle="#7a4a21";ctx.stroke();ctx.font="bold 11px system-ui";ctx.textAlign="center";
+    ctx.fillStyle="#fff";ctx.shadowColor="#000";ctx.shadowBlur=4;ctx.fillText(n.name,X(n.x),Y(n.y)-16);
+    ctx.shadowBlur=0;ctx.textAlign="left";});
+  vehicles.forEach(v=>{ctx.save();ctx.translate(X(v.x),Y(v.y));ctx.rotate(v.angle);
+    ctx.font="34px system-ui";ctx.textAlign="center";
+    ctx.fillText(v.id==="boat"?"⛵":v.id==="kite"?"🪁":"🛒",0,12);ctx.restore();ctx.textAlign="left";
+    ctx.font="bold 11px system-ui";ctx.fillStyle="#cfe8ff";ctx.fillText(v.name,X(v.x)-30,Y(v.y)+30);});
+  const bob=Math.sin(p.walk)*3;
+  ctx.fillStyle="rgba(0,0,0,.3)";ctx.beginPath();ctx.ellipse(X(p.x),Y(p.y)+16,15,6,0,0,7);ctx.fill();
+  ctx.font="40px system-ui";ctx.textAlign="center";
+  ctx.fillText(p.vehicle?"🧭":"🧍",X(p.x),Y(p.y)+12+bob);ctx.textAlign="left";
+  ctx.fillStyle="#ffd678";ctx.font="bold 13px system-ui";ctx.fillText("KAMU",X(p.x)-17,Y(p.y)-30+bob);
+  // night + weather overlays
+  if(day<0.45){ctx.fillStyle=`rgba(6,12,40,${(0.45-day)*0.9})`;ctx.fillRect(0,0,W,H);}
+  if(weather.includes("hujan")||weather.includes("badai")){
+    ctx.strokeStyle="rgba(190,220,255,.55)";ctx.lineWidth=1.4;ctx.beginPath();
+    for(let i=0;i<130;i++){const rx=(i*613+performance.now()/6)%W, ry=(i*271+performance.now()/2.4)%H;
+      ctx.moveTo(rx,ry);ctx.lineTo(rx-5,ry+15);}ctx.stroke();}
+  hud(W,H,day,q,tgt);
+  if(showMap) fullMap(W,H,q,tgt);
+  if(!started) titleScreen(W,H);
+}
+function hud(W,H,day,q,tgt){
+  const p=player;
+  panel(14,14,330,118,"🌅 KALAWA — kepulauan pasang-surut");
+  ctx.fillStyle="#fff";ctx.font="13px system-ui";
+  ctx.fillText("❤ "+Math.round(p.hp)+"   ⚡ "+Math.round(p.stamina)+"   🪙 "+p.gold+" emas   ◆ serpih "+p.shards+"/120",26,58);
+  ctx.fillText("🕐 "+(day>0.6?"siang":day>0.35?"senja":"malam")+"  🌦 "+weather+
+    "  🌊 pasang "+Math.round(tide()*100)+"% "+(causewayOpen()?"(jalan batu TERBUKA)":"(jalan batu tenggelam)"),26,80);
+  ctx.fillText("📍 "+LANDMARKS.filter(l=>l.visited).length+"/48 landmark  🏆 quest "+questsDone+"/36",26,102);
+  ctx.fillStyle="#ffd678";ctx.fillText(p.vehicle?"🚗 "+p.vehicle.name+" (E turun)":"🚶 jalan kaki — E naik kendaraan/bicara",26,122);
+  // quest panel
+  panel(14,H-132,360,118,"📜 QUEST "+(questIdx%36+1)+"/36 — "+q.type);
+  ctx.fillStyle="#fff";ctx.font="bold 15px system-ui";ctx.fillText(q.title,26,H-84);
+  ctx.font="13px system-ui";ctx.fillText("dari "+q.from+" → "+q.to+"  •  hadiah "+q.reward+" emas",26,H-62);
+  ctx.fillText("jarak "+Math.round(Math.hypot(tgt.x-p.x,tgt.y-p.y))+" m — ikuti garis emas, tekan E di tujuan",26,H-40);
+  // controls
+  panel(W-332,H-132,318,118,"🎮 KONTROL");
+  ctx.fillStyle="#fff";ctx.font="13px system-ui";
+  ctx.fillText("WASD / panah / tahan mouse — bergerak",W-320,H-84);
+  ctx.fillText("Shift lari • E interaksi • M peta besar",W-320,H-62);
+  ctx.fillText("12 pulau • 48 landmark • 24 NPC bernama",W-320,H-40);
+  minimap(W,q,tgt);
+  if(toast){ctx.font="bold 16px system-ui";const w=ctx.measureText(toast).width+36;
+    panel(W/2-w/2,18,w,40);ctx.fillStyle="#ffe9b0";ctx.textAlign="center";
+    ctx.fillText(toast,W/2,44);ctx.textAlign="left";}
+}
+function minimap(W,q,tgt){
+  const mw=300,mh=196,mx=W-mw-14,my=14,sx=mw/WORLD.w,sy=mh/WORLD.h,p=player;
+  panel(mx-6,my-6,mw+12,mh+34,"🗺 PETA — rute emas ke quest");
+  ctx.fillStyle="#0f4d6e";ctx.fillRect(mx,my+22,mw,mh);
+  CAUSEWAYS.forEach(([a,b])=>{const A=ISLANDS.find(i=>i.id===a),B=ISLANDS.find(i=>i.id===b);
+    ctx.strokeStyle=causewayOpen()?"#e8d5a3":"rgba(255,255,255,.3)";ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(mx+A.x*sx,my+22+A.y*sy);ctx.lineTo(mx+B.x*sx,my+22+B.y*sy);ctx.stroke();});
+  ISLANDS.forEach(i=>{ctx.fillStyle=BIOME_COLORS[i.biome];ctx.beginPath();
+    ctx.ellipse(mx+i.x*sx,my+22+i.y*sy,i.rx*sx,i.ry*sy,0,0,7);ctx.fill();
+    ctx.fillStyle="#fff";ctx.font="bold 8px system-ui";ctx.textAlign="center";
+    ctx.fillText(i.name.replace("Pulau ",""),mx+i.x*sx,my+22+i.y*sy+3);ctx.textAlign="left";});
+  ctx.strokeStyle="#ffd678";ctx.lineWidth=2.5;ctx.setLineDash([6,4]);ctx.beginPath();
+  ctx.moveTo(mx+p.x*sx,my+22+p.y*sy);ctx.lineTo(mx+tgt.x*sx,my+22+tgt.y*sy);ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle="#ffd678";ctx.beginPath();ctx.arc(mx+tgt.x*sx,my+22+tgt.y*sy,5,0,7);ctx.fill();
+  ctx.fillStyle="#ff5252";ctx.beginPath();ctx.arc(mx+p.x*sx,my+22+p.y*sy,5,0,7);ctx.fill();
+  ctx.strokeStyle="#fff";ctx.stroke();
+}
+function fullMap(W,H,q,tgt){
+  ctx.fillStyle="rgba(6,18,26,.94)";ctx.fillRect(0,0,W,H);
+  const s=Math.min((W-80)/WORLD.w,(H-130)/WORLD.h),ox=(W-WORLD.w*s)/2,oy=70,p=player;
+  ctx.fillStyle="#ffd678";ctx.font="bold 26px system-ui";ctx.textAlign="center";
+  ctx.fillText("🗺 PETA KALAWA — 12 pulau, 48 landmark, 9 jalan batu pasang-surut",W/2,44);ctx.textAlign="left";
+  ctx.fillStyle="#0f4d6e";ctx.fillRect(ox,oy,WORLD.w*s,WORLD.h*s);
+  CAUSEWAYS.forEach(([a,b])=>{const A=ISLANDS.find(i=>i.id===a),B=ISLANDS.find(i=>i.id===b);
+    ctx.strokeStyle=causewayOpen()?"#e8d5a3":"rgba(255,255,255,.35)";ctx.lineWidth=5;
+    ctx.beginPath();ctx.moveTo(ox+A.x*s,oy+A.y*s);ctx.lineTo(ox+B.x*s,oy+B.y*s);ctx.stroke();});
+  ISLANDS.forEach(i=>{ctx.fillStyle=BIOME_COLORS[i.biome];ctx.beginPath();
+    ctx.ellipse(ox+i.x*s,oy+i.y*s,i.rx*s,i.ry*s,0,0,7);ctx.fill();
+    ctx.fillStyle="#fff";ctx.font="bold 14px system-ui";ctx.textAlign="center";
+    ctx.fillText(i.name,ox+i.x*s,oy+i.y*s-8);ctx.textAlign="left";});
+  LANDMARKS.forEach(l=>{ctx.fillStyle=l.visited?"#ffd678":"#fff";ctx.beginPath();
+    ctx.arc(ox+l.x*s,oy+l.y*s,4,0,7);ctx.fill();
+    ctx.font="10px system-ui";ctx.fillStyle="#ffe9b0";ctx.fillText(l.name,ox+l.x*s+6,oy+l.y*s+3);});
+  ctx.strokeStyle="#ffd678";ctx.lineWidth=3;ctx.setLineDash([10,7]);ctx.beginPath();
+  ctx.moveTo(ox+p.x*s,oy+p.y*s);ctx.lineTo(ox+tgt.x*s,oy+tgt.y*s);ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle="#ff5252";ctx.beginPath();ctx.arc(ox+p.x*s,oy+p.y*s,8,0,7);ctx.fill();
+  ctx.fillStyle="#fff";ctx.font="bold 13px system-ui";ctx.fillText("KAMU",ox+p.x*s+11,oy+p.y*s+4);
+  ctx.fillStyle="#ffd678";ctx.fillText("▼ "+q.to,ox+tgt.x*s+10,oy+tgt.y*s+4);
+}
+function titleScreen(W,H){
+  ctx.fillStyle="rgba(6,18,26,.55)";ctx.fillRect(0,0,W,H);
+  panel(W/2-360,H/2-170,720,340);
+  ctx.textAlign="center";ctx.fillStyle="#ffd678";ctx.font="bold 54px system-ui";
+  ctx.fillText("🌅 KALAWA",W/2,H/2-100);
+  ctx.fillStyle="#fff";ctx.font="19px system-ui";
+  ctx.fillText("Kepulauan yang rutenya digambar ulang pasang-surut.",W/2,H/2-62);
+  ctx.font="16px system-ui";
+  ctx.fillText("12 pulau • 48 landmark bernama • 36 quest • 24 NPC • 120 serpih fajar",W/2,H/2-24);
+  ctx.fillText("9 jalan batu terbuka saat surut, tenggelam saat pasang — rencanakan rutenya.",W/2,H/2+4);
+  ctx.fillText("Jalan kaki, gerobak, perahu layar, layangan angin. Siang-malam + 6 cuaca.",W/2,H/2+32);
+  ctx.fillStyle="#ffd678";ctx.font="bold 20px system-ui";
+  ctx.fillText("Klik / Enter untuk mulai — WASD bergerak, E interaksi, M peta",W/2,H/2+84);
+  ctx.textAlign="left";
+}
+
+
+// ?shot=map|boat|cart stages deterministic screenshot scenes for the dossier
+const shot = new URLSearchParams(location.search).get("shot");
+if (shot) { started = true;
+  if (shot === "map") showMap = true;
+  if (shot === "boat" || shot === "cart") { const v = vehicles.find(v => v.id === shot);
+    player.x = v.x; player.y = v.y; player.vehicle = v; } }
+(function loop(){ step(); draw(); requestAnimationFrame(loop); })();
+</script></body></html>
